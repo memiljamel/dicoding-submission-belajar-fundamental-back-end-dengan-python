@@ -1,3 +1,4 @@
+from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.http import Http404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -5,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from core.permissions import IsAdminOrOrganizerOrSuperUser, IsOwnerOrAdminOrSuperUser
+from core.permissions import IsEventOwnerOrAdminOrSuperUser
 from events.models import Event
 from events.serializer import EventSerializer
 
@@ -16,13 +17,35 @@ class EventListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == 'POST':
-            return [IsAuthenticated(), IsAdminOrOrganizerOrSuperUser()]
+            return [IsAuthenticated(), IsEventOwnerOrAdminOrSuperUser()]
         return [IsAuthenticated()]
 
     def get(self, request):
-        events = Event.objects.all().order_by('name')[:10]
-        serializer = EventSerializer(events, many=True)
-        return Response({'events': serializer.data})
+        page_number = request.query_params.get('page', 1)
+        page_size = 10
+
+        events = Event.objects.all().order_by('name')
+        paginator = Paginator(events, page_size)
+
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+
+        serializer = EventSerializer(page_obj, many=True)
+        return Response({
+            'events': serializer.data,
+            'pagination': {
+                'page': page_obj.number,
+                'pages': paginator.num_pages,
+                'per_page': page_size,
+                'total': paginator.count,
+                'has_next': page_obj.has_next(),
+                'has_previous': page_obj.has_previous(),
+            }
+        })
 
     def post(self, request):
         serializer = EventSerializer(data=request.data)
@@ -37,7 +60,7 @@ class EventDetailView(APIView):
 
     def get_permissions(self):
         if self.request.method != 'GET':
-            return [IsAuthenticated(), IsOwnerOrAdminOrSuperUser()]
+            return [IsAuthenticated(), IsEventOwnerOrAdminOrSuperUser()]
         return [IsAuthenticated()]
 
     def get_object(self, pk):

@@ -37,7 +37,7 @@ class TicketDetailView(APIView):
 
     def get_permissions(self):
         if self.request.method != 'GET':
-            return [IsAuthenticated(), IsAdminOrOrganizerOrSuperUser()]
+            return [IsAuthenticated(), IsAdminOrSuperUser()]
         return [IsAuthenticated()]
 
     def get_object(self, pk):

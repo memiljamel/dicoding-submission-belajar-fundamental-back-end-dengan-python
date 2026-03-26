@@ -70,7 +70,22 @@ class IsOwnerOrAdminOrSuperUser(BasePermission):
                 request.user.is_authenticated and (
                         request.user.is_superuser or
                         request.user.groups.filter(name='admin').exists() or
-                        obj == request.user or
+                        obj == request.user
+                )
+        )
+
+
+class IsEventOwnerOrAdminOrSuperUser(BasePermission):
+    """
+    Allows access to the event owner of the object, admin, and superusers.
+    """
+
+    def has_object_permission(self, request, view, obj):
+        return (
+                request.user and
+                request.user.is_authenticated and (
+                        request.user.is_superuser or
+                        request.user.groups.filter(name='admin').exists() or
                         obj.organizer == request.user
                 )
         )
