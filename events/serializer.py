@@ -2,7 +2,7 @@ from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from core.models import User
-from events.models import Event
+from events.models import Event, EventPoster
 
 
 class EventSerializer(serializers.HyperlinkedModelSerializer):
@@ -58,3 +58,15 @@ class EventSerializer(serializers.HyperlinkedModelSerializer):
                 "types": ["application/json"]
             }
         ]
+
+
+class EventPosterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EventPoster
+        fields = ['id', 'event', 'image']
+
+    def validate_image(self, value):
+        max_size = 2 * 1024 * 1024  # 2MB
+        if value.size > max_size:
+            raise serializers.ValidationError("Image size cannot exceed 2MB.")
+        return value

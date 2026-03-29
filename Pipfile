@@ -8,6 +8,9 @@ psycopg = "*"
 python-dotenv = "*"
 djangorestframework-simplejwt = "*"
 django = "==4.2"
+minio = "*"
+pillow = "*"
+django-cors-headers = "*"
 
 [dev-packages]
 

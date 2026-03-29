@@ -1,6 +1,12 @@
+import os
+import tempfile
+
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.http import Http404
+from minio import Minio
 from rest_framework import status
+from rest_framework.generics import get_object_or_404
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,7 +14,19 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from core.permissions import IsEventOwnerOrAdminOrSuperUser
 from events.models import Event
-from events.serializer import EventSerializer
+from events.serializer import EventSerializer, EventPosterSerializer
+
+
+def get_minio_client():
+    return Minio(
+        endpoint=os.getenv('MINIO_ENDPOINT_URL'),
+        access_key=os.getenv('MINIO_ACCESS_KEY'),
+        secret_key=os.getenv('MINIO_SECRET_KEY'),
+        secure=False
+    )
+
+
+bucket_name = os.getenv('MINIO_BUCKET_NAME')
 
 
 # Create your views here.
@@ -88,3 +106,57 @@ class EventDetailView(APIView):
         event = self.get_object(pk)
         event.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EventPosterView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated, IsEventOwnerOrAdminOrSuperUser]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        serializer = EventPosterSerializer(data=request.data)
+        image = request.data.get('image')
+
+        if serializer.is_valid():
+            serializer.save()
+
+            with tempfile.NamedTemporaryFile(delete=False) as temp_file:
+                for chuck in image.chucks():
+                    temp_file.write(chuck)
+                temp_file_path = temp_file.name
+
+            try:
+                object_name = f"{serializer.instance.image.name}"
+                client = get_minio_client()
+                client.fput_object(bucket_name, object_name, temp_file_path, content_type=image.content_type)
+            except Exception as e:
+                return Response(
+                    {"error": f"Upload to Minio failed: {str(e)}"},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+            finally:
+                os.remove(temp_file_path)
+
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class EventPosterDetailView(APIView):
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        event = get_object_or_404(Event, pk)
+        images = event.eventposter_set.all()
+
+        serialized_images = []
+        for image in images:
+            client = get_minio_client()
+            presigned_url = client.presigned_get_object(
+                bucket_name,
+                image.image.name,
+                response_headers={"response-content-type": image.content_type}
+            )
+            serialized_images.append({"id": image.id, "url": presigned_url})
+
+        return Response(serialized_images)
