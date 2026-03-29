@@ -66,7 +66,22 @@ class EventPosterSerializer(serializers.ModelSerializer):
         fields = ['id', 'event', 'image']
 
     def validate_image(self, value):
-        max_size = 2 * 1024 * 1024  # 2MB
+        max_size = 500 * 1024  # 500KB
         if value.size > max_size:
-            raise serializers.ValidationError("Image size cannot exceed 2MB.")
+            raise serializers.ValidationError(
+                f"Image size cannot exceed 500KB. Current size: {value.size / 1024:.1f}KB"
+            )
+
+        allowed_types = ['image/apng',
+                         'image/avif',
+                         'image/gif',
+                         'image/jpeg',
+                         'image/png',
+                         'image/svg+xml',
+                         'image/webp']
+        if value.content_type not in allowed_types:
+            raise serializers.ValidationError(
+                f"Invalid image type. Allowed types: {', '.join(allowed_types)}"
+            )
+
         return value

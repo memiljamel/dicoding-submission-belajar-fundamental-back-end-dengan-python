@@ -1,3 +1,6 @@
+import json
+
+from django.core.cache import cache
 from django.http import Http404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -8,6 +11,9 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from core.permissions import IsAdminOrSuperUser
 from payments.models import Payment
 from payments.serializer import PaymentSerializer
+
+CACHE_PAYMENT_LIST = "payment_list"
+CACHE_PAYMENT_DETAIL = "payment_detail_{}"
 
 
 # Create your views here.
@@ -20,14 +26,30 @@ class PaymentListCreateView(APIView):
         return [IsAuthenticated(), IsAdminOrSuperUser()]
 
     def get(self, request):
-        payments = Payment.objects.all().order_by('payment_method')[:10]
-        serializer = PaymentSerializer(payments, many=True)
-        return Response({'payments': serializer.data})
+        payments = cache.get(CACHE_PAYMENT_LIST)
+
+        if not payments:
+            data = Payment.objects.all().order_by('payment_method')[:10]
+            serializer = PaymentSerializer(data, many=True)
+            payments_data = json.dumps({'payments': serializer.data})
+
+            cache.set(CACHE_PAYMENT_LIST, payments_data, timeout=60 * 60)
+
+            response = Response(json.loads(payments_data))
+            response['X-Data-Source'] = 'database'
+            return response
+
+        response = Response(json.loads(payments))
+        response['X-Data-Source'] = 'cache'
+        return response
 
     def post(self, request):
         serializer = PaymentSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
+
+            cache.delete(CACHE_PAYMENT_LIST)
+
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -49,19 +71,40 @@ class PaymentDetailView(APIView):
             raise Http404
 
     def get(self, request, pk):
-        payment = self.get_object(pk)
-        serializer = PaymentSerializer(payment)
-        return Response(serializer.data)
+        payment = cache.get(CACHE_PAYMENT_DETAIL.format(pk))
+
+        if not payment:
+            data = self.get_object(pk)
+            serializer = PaymentSerializer(data)
+            payment_data = json.dumps(serializer.data)
+
+            cache.set(CACHE_PAYMENT_DETAIL.format(pk), payment_data, timeout=60 * 60)
+
+            response = Response(json.loads(payment_data))
+            response['X-Data-Source'] = 'database'
+            return response
+
+        response = Response(json.loads(payment))
+        response['X-Data-Source'] = 'cache'
+        return response
 
     def put(self, request, pk):
         payment = self.get_object(pk)
         serializer = PaymentSerializer(payment, data=request.data)
         if serializer.is_valid():
             serializer.save()
+
+            cache.delete(CACHE_PAYMENT_LIST)
+            cache.delete(CACHE_PAYMENT_DETAIL.format(pk))
+
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, pk):
         payment = self.get_object(pk)
         payment.delete()
+
+        cache.delete(CACHE_PAYMENT_LIST)
+        cache.delete(CACHE_PAYMENT_DETAIL.format(pk))
+
         return Response(status=status.HTTP_204_NO_CONTENT)

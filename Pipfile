@@ -11,6 +11,8 @@ django = "==4.2"
 minio = "*"
 pillow = "*"
 django-cors-headers = "*"
+redis = "*"
+django-redis = "*"
 
 [dev-packages]
 

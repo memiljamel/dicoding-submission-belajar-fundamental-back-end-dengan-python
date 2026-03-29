@@ -1,6 +1,8 @@
+import json
 import os
 import tempfile
 
+from django.core.cache import cache
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.http import Http404
 from minio import Minio
@@ -28,6 +30,9 @@ def get_minio_client():
 
 bucket_name = os.getenv('MINIO_BUCKET_NAME')
 
+CACHE_EVENT_LIST = "event_list_{}"
+CACHE_EVENT_DETAIL = "event_detail_{}"
+
 
 # Create your views here.
 class EventListCreateView(APIView):
@@ -42,33 +47,49 @@ class EventListCreateView(APIView):
         page_number = request.query_params.get('page', 1)
         page_size = 10
 
-        events = Event.objects.all().order_by('name')
-        paginator = Paginator(events, page_size)
+        events = cache.get(CACHE_EVENT_LIST.format(page_number))
 
-        try:
-            page_obj = paginator.page(page_number)
-        except PageNotAnInteger:
-            page_obj = paginator.page(1)
-        except EmptyPage:
-            page_obj = paginator.page(paginator.num_pages)
+        if not events:
+            data = Event.objects.all().order_by('name')
+            paginator = Paginator(data, page_size)
 
-        serializer = EventSerializer(page_obj, many=True)
-        return Response({
-            'events': serializer.data,
-            'pagination': {
-                'page': page_obj.number,
-                'pages': paginator.num_pages,
-                'per_page': page_size,
-                'total': paginator.count,
-                'has_next': page_obj.has_next(),
-                'has_previous': page_obj.has_previous(),
-            }
-        })
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+
+            serializer = EventSerializer(page_obj, many=True)
+            events_data = json.dumps({
+                'events': serializer.data,
+                'pagination': {
+                    'page': page_obj.number,
+                    'pages': paginator.num_pages,
+                    'per_page': page_size,
+                    'total': paginator.count,
+                    'has_next': page_obj.has_next(),
+                    'has_previous': page_obj.has_previous(),
+                }
+            })
+
+            cache.set(CACHE_EVENT_LIST.format(page_number), events_data, timeout=60 * 60)
+
+            response = Response(json.loads(events_data))
+            response['X-Data-Source'] = 'database'
+            return response
+
+        response = Response(json.loads(events))
+        response['X-Data-Source'] = 'cache'
+        return response
 
     def post(self, request):
         serializer = EventSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
+
+            cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
+
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -90,22 +111,46 @@ class EventDetailView(APIView):
             raise Http404
 
     def get(self, request, pk):
-        event = self.get_object(pk)
-        serializer = EventSerializer(event)
-        return Response(serializer.data)
+        event = cache.get(CACHE_EVENT_DETAIL.format(pk))
+
+        if not event:
+            event = self.get_object(pk)
+            serializer = EventSerializer(event)
+            event_data = json.dumps(serializer.data)
+
+            cache.set(CACHE_EVENT_DETAIL.format(pk), event_data, timeout=60 * 60)
+
+            response = Response(json.loads(event_data))
+            response['X-Data-Source'] = 'database'
+            return response
+
+        response = Response(json.loads(event))
+        response['X-Data-Source'] = 'cache'
+        return response
 
     def put(self, request, pk):
         event = self.get_object(pk)
         serializer = EventSerializer(event, data=request.data)
         if serializer.is_valid():
             serializer.save()
+
+            cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
+            cache.delete(CACHE_EVENT_DETAIL.format(pk))
+
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, pk):
         event = self.get_object(pk)
         event.delete()
+
+        cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
+        cache.delete(CACHE_EVENT_DETAIL.format(pk))
+
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+CACHE_EVENT_POSTER_LIST = "event_poster_list"
 
 
 class EventPosterView(APIView):
@@ -120,9 +165,11 @@ class EventPosterView(APIView):
         if serializer.is_valid():
             serializer.save()
 
+            cache.delete(CACHE_EVENT_POSTER_LIST)
+
             with tempfile.NamedTemporaryFile(delete=False) as temp_file:
-                for chuck in image.chucks():
-                    temp_file.write(chuck)
+                for chunk in image.chunks():
+                    temp_file.write(chunk)
                 temp_file_path = temp_file.name
 
             try:
@@ -146,17 +193,31 @@ class EventPosterDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        event = get_object_or_404(Event, pk)
-        images = event.eventposter_set.all()
+        event = cache.get(CACHE_EVENT_POSTER_LIST)
 
-        serialized_images = []
-        for image in images:
+        if not event:
+            data = get_object_or_404(Event, pk=pk)
+            images = data.eventposter_set.all()
+
             client = get_minio_client()
-            presigned_url = client.presigned_get_object(
-                bucket_name,
-                image.image.name,
-                response_headers={"response-content-type": image.content_type}
-            )
-            serialized_images.append({"id": image.id, "url": presigned_url})
 
-        return Response(serialized_images)
+            serialized_images = []
+            for image in images:
+                presigned_url = client.presigned_get_object(
+                    bucket_name,
+                    image.image.name,
+                    response_headers={"response-content-type": image.content_type}
+                )
+                serialized_images.append({"id": image.id, "url": presigned_url})
+
+            event_data = json.dumps(serialized_images)
+
+            cache.set(CACHE_EVENT_POSTER_LIST, event_data, timeout=60 * 60)
+
+            response = Response(json.loads(event_data))
+            response['X-Data-Source'] = 'database'
+            return response
+
+        response = Response(json.loads(event))
+        response['X-Data-Source'] = 'cache'
+        return response

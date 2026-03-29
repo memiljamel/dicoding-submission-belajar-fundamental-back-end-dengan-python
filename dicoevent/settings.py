@@ -148,7 +148,22 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
 }
 
-# Cors Headers
+# CORS headers
 # https://github.com/adamchainz/django-cors-headers
 
+CORS_ALLOWED_ORIGINS = []
+
 CORS_ALLOW_ALL_ORIGINS = True
+
+# Caches
+# https://github.com/jazzband/django-redis
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': os.getenv('REDIS_HOST'),
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        }
+    }
+}
