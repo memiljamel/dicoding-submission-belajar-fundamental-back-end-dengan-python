@@ -34,4 +34,4 @@ class EventPoster(models.Model):
         return self.event.name
 
     class Meta:
-        db_table = 'event_poster'
+        db_table = 'event_posters'

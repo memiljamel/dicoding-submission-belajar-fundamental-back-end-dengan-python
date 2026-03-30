@@ -3,6 +3,7 @@ import json
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.http import Http404
+from loguru import logger
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
@@ -48,9 +49,10 @@ class UserListCreateView(APIView):
     def post(self, request):
         serializer = UserSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            user = serializer.save()
 
             cache.delete(CACHE_USER_LIST)
+            logger.info(f"User {user.id} created by {request.user.username}")
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -70,6 +72,7 @@ class UserDetailView(APIView):
             self.check_object_permissions(self.request, user)
             return user
         except User.DoesNotExist:
+            logger.info(f"User with ID {pk} not found")
             raise Http404
 
     def get(self, request, pk):
@@ -98,6 +101,7 @@ class UserDetailView(APIView):
 
             cache.delete(CACHE_USER_LIST)
             cache.delete(CACHE_USER_DETAIL.format(pk))
+            logger.info(f"User {user.id} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -108,6 +112,7 @@ class UserDetailView(APIView):
 
         cache.delete(CACHE_USER_LIST)
         cache.delete(CACHE_USER_DETAIL.format(pk))
+        logger.info(f"User {user.id} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -141,9 +146,10 @@ class GroupListCreateView(APIView):
     def post(self, request):
         serializer = GroupSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            group = serializer.save()
 
             cache.delete(CACHE_GROUP_LIST)
+            logger.info(f"Group {group.id} created by {request.user.username}")
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -159,6 +165,7 @@ class GroupDetailView(APIView):
             self.check_object_permissions(self.request, group)
             return group
         except Group.DoesNotExist:
+            logger.info(f"Group with ID {pk} not found")
             raise Http404
 
     def get(self, request, pk):
@@ -187,6 +194,7 @@ class GroupDetailView(APIView):
 
             cache.delete(CACHE_GROUP_LIST)
             cache.delete(CACHE_GROUP_DETAIL.format(pk))
+            logger.info(f"Group {group.id} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -197,6 +205,7 @@ class GroupDetailView(APIView):
 
         cache.delete(CACHE_GROUP_LIST)
         cache.delete(CACHE_GROUP_DETAIL.format(pk))
+        logger.info(f"Group {group.id} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -213,4 +222,5 @@ class AssignRoleView(APIView):
         group = get_object_or_404(Group, pk=serializer.validated_data['group_id'])
 
         user.groups.add(group)
+        logger.info(f"Assigned group {group.name} to user {user.username} by {request.user.username}")
         return Response(serializer.data, status=status.HTTP_201_CREATED)

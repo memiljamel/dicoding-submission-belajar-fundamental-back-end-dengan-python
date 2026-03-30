@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "09192135567b3ab84ab0bb29081659c1875a9fe8aed77ce7f10092c3c51167b0"
+            "sha256": "e6b20dfbac3b62c3e2357ae23041fb54bb93fb1f9d2f252d5694acb5fbff9137"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -295,6 +295,15 @@
             "markers": "python_version >= '3.9'",
             "version": "==5.6.2"
         },
+        "loguru": {
+            "hashes": [
+                "sha256:19480589e77d47b8d85b2c827ad95d49bf31b0dcde16593892eb51dd18706eb6",
+                "sha256:31a33c10c8e1e10422bfd431aeb5d351c7cf7fa671e3c4df004162264b28220c"
+            ],
+            "index": "pypi",
+            "markers": "python_version >= '3.5' and python_version < '4.0'",
+            "version": "==0.7.3"
+        },
         "minio": {
             "hashes": [
                 "sha256:95898b7a023fbbfde375985aa77e2cd6a0762268db79cf886f002a9ea8e68598",
@@ -579,6 +588,14 @@
             ],
             "markers": "python_version >= '3.8'",
             "version": "==0.6.0"
+        },
+        "win32-setctime": {
+            "hashes": [
+                "sha256:95d644c4e708aba81dc3704a116d8cbc974d70b3bdb8be1d150e36be6e9d1390",
+                "sha256:ae1fdf948f5640aae05c511ade119313fb6a30d7eabe25fef9764dca5873c4c0"
+            ],
+            "markers": "python_version >= '3.5'",
+            "version": "==1.2.0"
         }
     },
     "develop": {}

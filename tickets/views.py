@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.http import Http404
 from django.utils.timezone import now
+from loguru import logger
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -49,9 +50,10 @@ class TicketListCreateView(APIView):
     def post(self, request):
         serializer = TicketSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            ticket = serializer.save()
 
             cache.delete(CACHE_TICKET_LIST)
+            logger.info(f"Ticket {ticket.id} created by {request.user.username}")
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -71,6 +73,7 @@ class TicketDetailView(APIView):
             self.check_object_permissions(self.request, ticket)
             return ticket
         except Ticket.DoesNotExist:
+            logger.info(f"Ticket with ID {pk} not found")
             raise Http404
 
     def get(self, request, pk):
@@ -99,6 +102,7 @@ class TicketDetailView(APIView):
 
             cache.delete(CACHE_TICKET_LIST)
             cache.delete(CACHE_TICKET_DETAIL.format(pk))
+            logger.info(f"Ticket {ticket.id} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -109,6 +113,7 @@ class TicketDetailView(APIView):
 
         cache.delete(CACHE_TICKET_LIST)
         cache.delete(CACHE_TICKET_DETAIL.format(pk))
+        logger.info(f"Ticket {ticket.id} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -149,11 +154,14 @@ class RegistrationListCreateView(APIView):
             registration = serializer.save()
 
             cache.delete(CACHE_REGISTRATION_LIST)
+            logger.info(f"Registration {registration.id} created by {request.user.username}")
+
             send_ticket_email.delay(
                 registration.user.email,
                 registration.user.username,
                 registration.id,
             )
+            logger.info(f"Sending ticket email to {request.user.email} for registration {registration.id}")
 
             event_time = registration.ticket.event.start_time
             reminder_time = event_time - timedelta(hours=2)
@@ -165,6 +173,7 @@ class RegistrationListCreateView(APIView):
                           str(event_time)],
                     eta=reminder_time,
                 )
+                logger.info(f"Sending reminder email to {request.user.email} for registration {registration.id}")
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -184,6 +193,7 @@ class RegistrationDetailView(APIView):
             self.check_object_permissions(self.request, registration)
             return registration
         except Registration.DoesNotExist:
+            logger.info(f"Registration with ID {pk} not found")
             raise Http404
 
     def get(self, request, pk):
@@ -212,6 +222,7 @@ class RegistrationDetailView(APIView):
 
             cache.delete(CACHE_REGISTRATION_LIST)
             cache.delete(CACHE_REGISTRATION_DETAIL.format(pk))
+            logger.info(f"Registration {registration.id} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -222,5 +233,6 @@ class RegistrationDetailView(APIView):
 
         cache.delete(CACHE_REGISTRATION_LIST)
         cache.delete(CACHE_REGISTRATION_DETAIL.format(pk))
+        logger.info(f"Registration {registration.id} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -3,8 +3,21 @@
 import os
 import sys
 
+from loguru import logger
+
 
 def main():
+    logger.remove()
+    logger.add(sys.stdout, level="INFO")
+    logger.add("logs/error.log",
+               rotation="500 MB",
+               level="ERROR",
+               backtrace=True,
+               diagnose=True)
+    logger.add("logs/application.log",
+               rotation="1 day",
+               level="INFO")
+
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'dicoevent.settings')
     try:

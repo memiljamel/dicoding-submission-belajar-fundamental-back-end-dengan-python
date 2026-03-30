@@ -1,5 +1,6 @@
 .env
 .idea
+logs
 dicoevent/__pycache__
 events/__pycache__
 events/migrations/__pycache__

@@ -5,6 +5,7 @@ import tempfile
 from django.core.cache import cache
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.http import Http404
+from loguru import logger
 from minio import Minio
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
@@ -86,9 +87,10 @@ class EventListCreateView(APIView):
     def post(self, request):
         serializer = EventSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            event = serializer.save()
 
             cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
+            logger.info(f"Event {event.id} created by {request.user.username}")
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -108,6 +110,7 @@ class EventDetailView(APIView):
             self.check_object_permissions(self.request, event)
             return event
         except Event.DoesNotExist:
+            logger.info(f"Event with ID {pk} not found")
             raise Http404
 
     def get(self, request, pk):
@@ -136,6 +139,7 @@ class EventDetailView(APIView):
 
             cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
             cache.delete(CACHE_EVENT_DETAIL.format(pk))
+            logger.info(f"Event {event.id} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -146,6 +150,7 @@ class EventDetailView(APIView):
 
         cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
         cache.delete(CACHE_EVENT_DETAIL.format(pk))
+        logger.info(f"Event {event.id} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -176,7 +181,9 @@ class EventPosterView(APIView):
                 object_name = f"{serializer.instance.image.name}"
                 client = get_minio_client()
                 client.fput_object(bucket_name, object_name, temp_file_path, content_type=image.content_type)
+                logger.info(f"Event poster {serializer.data['event']} created by {request.user.username}")
             except Exception as e:
+                logger.error(f"Upload to Minio failed: {str(e)}")
                 return Response(
                     {"error": f"Upload to Minio failed: {str(e)}"},
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,

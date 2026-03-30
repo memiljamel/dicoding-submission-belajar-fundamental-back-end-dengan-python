@@ -14,6 +14,7 @@ django-cors-headers = "*"
 redis = "*"
 django-redis = "*"
 celery = "*"
+loguru = "*"
 
 [dev-packages]
 
