@@ -1,7 +1,9 @@
 import json
+from datetime import timedelta
 
 from django.core.cache import cache
 from django.http import Http404
+from django.utils.timezone import now
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -11,6 +13,7 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from core.permissions import IsAdminOrSuperUser, IsAdminOrOrganizerOrSuperUser
 from tickets.models import Ticket, Registration
 from tickets.serializer import TicketSerializer, RegistrationSerializer
+from tickets.tasks import send_ticket_email, send_reminder_email
 
 CACHE_TICKET_LIST = "ticket_list"
 CACHE_TICKET_DETAIL = "ticket_detail_{}"
@@ -143,9 +146,25 @@ class RegistrationListCreateView(APIView):
     def post(self, request):
         serializer = RegistrationSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            registration = serializer.save()
 
             cache.delete(CACHE_REGISTRATION_LIST)
+            send_ticket_email.delay(
+                registration.user.email,
+                registration.user.username,
+                registration.id,
+            )
+
+            event_time = registration.ticket.event.start_time
+            reminder_time = event_time - timedelta(hours=2)
+            if reminder_time > now():
+                send_reminder_email.apply_async(
+                    args=[registration.user.email,
+                          registration.user.username,
+                          registration.ticket.event.name,
+                          str(event_time)],
+                    eta=reminder_time,
+                )
 
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

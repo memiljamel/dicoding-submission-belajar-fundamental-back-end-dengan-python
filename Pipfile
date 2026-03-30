@@ -13,6 +13,7 @@ pillow = "*"
 django-cors-headers = "*"
 redis = "*"
 django-redis = "*"
+celery = "*"
 
 [dev-packages]
 
