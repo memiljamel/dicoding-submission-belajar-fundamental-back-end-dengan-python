@@ -101,7 +101,7 @@ class UserDetailView(APIView):
 
             cache.delete(CACHE_USER_LIST)
             cache.delete(CACHE_USER_DETAIL.format(pk))
-            logger.info(f"User {user.id} updated by {request.user.username}")
+            logger.info(f"User {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -112,7 +112,7 @@ class UserDetailView(APIView):
 
         cache.delete(CACHE_USER_LIST)
         cache.delete(CACHE_USER_DETAIL.format(pk))
-        logger.info(f"User {user.id} deleted by {request.user.username}")
+        logger.info(f"User {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -194,7 +194,7 @@ class GroupDetailView(APIView):
 
             cache.delete(CACHE_GROUP_LIST)
             cache.delete(CACHE_GROUP_DETAIL.format(pk))
-            logger.info(f"Group {group.id} updated by {request.user.username}")
+            logger.info(f"Group {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -205,7 +205,7 @@ class GroupDetailView(APIView):
 
         cache.delete(CACHE_GROUP_LIST)
         cache.delete(CACHE_GROUP_DETAIL.format(pk))
-        logger.info(f"Group {group.id} deleted by {request.user.username}")
+        logger.info(f"Group {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

@@ -102,7 +102,7 @@ class TicketDetailView(APIView):
 
             cache.delete(CACHE_TICKET_LIST)
             cache.delete(CACHE_TICKET_DETAIL.format(pk))
-            logger.info(f"Ticket {ticket.id} updated by {request.user.username}")
+            logger.info(f"Ticket {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -113,7 +113,7 @@ class TicketDetailView(APIView):
 
         cache.delete(CACHE_TICKET_LIST)
         cache.delete(CACHE_TICKET_DETAIL.format(pk))
-        logger.info(f"Ticket {ticket.id} deleted by {request.user.username}")
+        logger.info(f"Ticket {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -222,7 +222,7 @@ class RegistrationDetailView(APIView):
 
             cache.delete(CACHE_REGISTRATION_LIST)
             cache.delete(CACHE_REGISTRATION_DETAIL.format(pk))
-            logger.info(f"Registration {registration.id} updated by {request.user.username}")
+            logger.info(f"Registration {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -233,6 +233,6 @@ class RegistrationDetailView(APIView):
 
         cache.delete(CACHE_REGISTRATION_LIST)
         cache.delete(CACHE_REGISTRATION_DETAIL.format(pk))
-        logger.info(f"Registration {registration.id} deleted by {request.user.username}")
+        logger.info(f"Registration {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)

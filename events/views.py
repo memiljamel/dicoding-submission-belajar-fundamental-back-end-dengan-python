@@ -139,7 +139,7 @@ class EventDetailView(APIView):
 
             cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
             cache.delete(CACHE_EVENT_DETAIL.format(pk))
-            logger.info(f"Event {event.id} updated by {request.user.username}")
+            logger.info(f"Event {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -150,7 +150,7 @@ class EventDetailView(APIView):
 
         cache.delete_pattern(CACHE_EVENT_LIST.format('*'))
         cache.delete(CACHE_EVENT_DETAIL.format(pk))
-        logger.info(f"Event {event.id} deleted by {request.user.username}")
+        logger.info(f"Event {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -213,9 +213,9 @@ class EventPosterDetailView(APIView):
                 presigned_url = client.presigned_get_object(
                     bucket_name,
                     image.image.name,
-                    response_headers={"response-content-type": image.content_type}
+                    response_headers={"response-content-type": "image/jpeg"}
                 )
-                serialized_images.append({"id": image.id, "url": presigned_url})
+                serialized_images.append({"id": str(image.id), "url": presigned_url})
 
             event_data = json.dumps(serialized_images)
 

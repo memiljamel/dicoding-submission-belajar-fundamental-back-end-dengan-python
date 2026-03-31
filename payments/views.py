@@ -99,7 +99,7 @@ class PaymentDetailView(APIView):
 
             cache.delete(CACHE_PAYMENT_LIST)
             cache.delete(CACHE_PAYMENT_DETAIL.format(pk))
-            logger.info(f"Payment {payment.id} updated by {request.user.username}")
+            logger.info(f"Payment {pk} updated by {request.user.username}")
 
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -110,6 +110,6 @@ class PaymentDetailView(APIView):
 
         cache.delete(CACHE_PAYMENT_LIST)
         cache.delete(CACHE_PAYMENT_DETAIL.format(pk))
-        logger.info(f"Payment {payment.id} deleted by {request.user.username}")
+        logger.info(f"Payment {pk} deleted by {request.user.username}")
 
         return Response(status=status.HTTP_204_NO_CONTENT)
